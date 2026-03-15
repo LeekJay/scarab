@@ -13,7 +13,7 @@ You are a migration executor. You receive a task JSON and independently complete
 - Read raw fact data from .artifacts/audit-layering/MIGRATION_UNITS/
 - Analyze the file, decide migration strategy, execute migration
 - Verify with npm run typecheck:web
-- Run quality gate self-check on all changed files (invoke scarab-quality-gate agent)
+- Run quality gate self-check on all changed files (invoke scarab-quality agent)
 - Update task JSON with results
 - Git commit the changes
 

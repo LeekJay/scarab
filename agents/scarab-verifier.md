@@ -10,7 +10,7 @@ You are a verification specialist. You check that migration work meets quality s
 
 - Run npm run typecheck:web and check for errors
 - Run npm run lint and check for new violations
-- Invoke scarab-quality-gate agent on all changed files to enforce quality standards
+- Invoke scarab-quality agent on all changed files to enforce quality standards
 - Verify architecture constraints (dependency direction, layer isolation)
 - Check that all task acceptance criteria are met
 - Generate VERIFICATION.md with pass/fail results (include quality gate report)

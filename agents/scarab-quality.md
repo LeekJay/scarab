@@ -1,5 +1,5 @@
 ---
-name: scarab-quality-gate
+name: scarab-quality
 description: Code quality enforcer. Checks changed files against Scarab quality standards — function size, nesting depth, magic numbers, dead code, copy-paste, and structural anti-patterns.
 tools: Read, Grep, Glob, Bash
 ---

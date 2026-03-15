@@ -215,7 +215,25 @@ function initializeRuntimeInstall(runtimeRoot) {
   const scarabTarget = path.join(runtimeRoot, "scarab");
   copyDirectory(SCARAB_SOURCE_DIR, scarabTarget);
   installedPaths.push(scarabTarget);
+  copyAgentsIntoScarab(scarabTarget, installedPaths);
   return installedPaths;
+}
+
+function copyAgentsIntoScarab(scarabTarget, installedPaths) {
+  if (!fs.existsSync(AGENTS_SOURCE_DIR)) return;
+
+  const agentFiles = listMarkdownFiles(AGENTS_SOURCE_DIR);
+  if (agentFiles.length === 0) return;
+
+  const agentsTarget = path.join(scarabTarget, "agents");
+  ensureDirectory(agentsTarget);
+
+  for (const fileName of agentFiles) {
+    const source = path.join(AGENTS_SOURCE_DIR, fileName);
+    const target = path.join(agentsTarget, fileName);
+    fs.copyFileSync(source, target);
+    installedPaths.push(target);
+  }
 }
 
 function createInstallSummary(runtimeKey, runtimeRoot, scope) {
@@ -242,7 +260,12 @@ function installClaudeRuntime(runtimeRoot, workflows, installedPaths, summary) {
     workflows,
     installedPaths,
   );
-  summary.usageCommands = workflows.map((wf) => `/scarab:${wf.phase}`);
+  generateStandaloneCommands("claude", runtimeRoot, installedPaths);
+  summary.commandCount += 1;
+  summary.usageCommands = [
+    ...workflows.map((wf) => `/scarab:${wf.phase}`),
+    "/scarab:quality",
+  ];
 }
 
 function installOpenCodeRuntime(
@@ -256,12 +279,17 @@ function installOpenCodeRuntime(
     workflows,
     installedPaths,
   );
+  generateStandaloneCommands("opencode", runtimeRoot, installedPaths);
+  summary.commandCount += 1;
   summary.convertedAgentSkillsCount = convertAgentSkills(
     summary.runtimeKey,
     runtimeRoot,
     installedPaths,
   );
-  summary.usageCommands = workflows.map((wf) => `/scarab-${wf.phase}`);
+  summary.usageCommands = [
+    ...workflows.map((wf) => `/scarab-${wf.phase}`),
+    "/scarab-quality",
+  ];
 }
 
 function installCodexRuntime(runtimeRoot, workflows, installedPaths, summary) {
@@ -270,12 +298,17 @@ function installCodexRuntime(runtimeRoot, workflows, installedPaths, summary) {
     workflows,
     installedPaths,
   );
+  generateStandaloneCommands("codex", runtimeRoot, installedPaths);
+  summary.codexSkillsCount += 1;
   summary.convertedAgentSkillsCount = convertAgentSkills(
     summary.runtimeKey,
     runtimeRoot,
     installedPaths,
   );
-  summary.usageCommands = workflows.map((wf) => `scarab-${wf.phase}`);
+  summary.usageCommands = [
+    ...workflows.map((wf) => `scarab-${wf.phase}`),
+    "scarab-quality",
+  ];
   summary.usageHint = "";
 }
 
@@ -480,6 +513,70 @@ function generateCodexSkills(runtimeRoot, workflows, installedPaths) {
   }
 
   return count;
+}
+
+function generateStandaloneCommands(runtimeKey, runtimeRoot, installedPaths) {
+  const agentPath = path.join(AGENTS_SOURCE_DIR, "scarab-quality.md");
+  if (!fs.existsSync(agentPath)) return;
+
+  const raw = fs.readFileSync(agentPath, "utf8");
+  const parsed = parseFrontmatter(raw);
+  const desc = parsed.description || "Code quality check";
+
+  if (runtimeKey === "claude") {
+    const dir = path.join(runtimeRoot, "commands", "scarab");
+    ensureDirectory(dir);
+    const target = path.join(dir, "quality.md");
+    const content = [
+      "---",
+      `description: "${escapeQuotes(desc)}"`,
+      "allowed-tools:",
+      "  - Bash",
+      "  - Read",
+      "  - Glob",
+      "  - Grep",
+      "---",
+      "",
+      "$ARGUMENTS",
+      "",
+      "@~/.claude/scarab/agents/scarab-quality.md",
+      "",
+    ].join("\n");
+    fs.writeFileSync(target, content, "utf8");
+    installedPaths.push(target);
+  } else if (runtimeKey === "opencode") {
+    const dir = path.join(runtimeRoot, "commands");
+    ensureDirectory(dir);
+    const target = path.join(dir, "scarab-quality.md");
+    const content = [
+      "---",
+      `description: "${escapeQuotes(desc)}"`,
+      "---",
+      "",
+      "$ARGUMENTS",
+      "",
+      "Read and follow the instructions in: ~/.config/opencode/scarab/agents/scarab-quality.md",
+      "",
+    ].join("\n");
+    fs.writeFileSync(target, content, "utf8");
+    installedPaths.push(target);
+  } else if (runtimeKey === "codex") {
+    const skillsRoot = path.join(runtimeRoot, "skills");
+    const skillDir = path.join(skillsRoot, "scarab-quality");
+    ensureDirectory(skillDir);
+    const target = path.join(skillDir, "SKILL.md");
+    const content = [
+      "---",
+      "name: scarab-quality",
+      `description: "${escapeQuotes(desc)}"`,
+      `source: ~/.codex/scarab/agents/scarab-quality.md`,
+      "---",
+      "",
+      raw,
+    ].join("\n");
+    fs.writeFileSync(target, content, "utf8");
+    installedPaths.push(target);
+  }
 }
 
 function convertAgentSkills(runtimeKey, runtimeRoot, installedPaths) {
