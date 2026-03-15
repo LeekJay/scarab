@@ -29,7 +29,7 @@ Select your runtime and scope. Scarab copies workflows, agents, and CLI tools to
 node ~/.claude/scarab/bin/scarab-tools.cjs state init migration
 
 # 2. Start the orchestrator
-/scarab:migration-orchestrator
+/scarab:orchestrator
 ```
 
 The orchestrator reads `.scarab/STATE.md`, determines the current phase, and routes to the correct workflow.
@@ -38,18 +38,18 @@ The orchestrator reads `.scarab/STATE.md`, determines the current phase, and rou
 
 A 10-phase architecture migration workflow:
 
-| Phase       | Command                         | What it does                            |
-| ----------- | ------------------------------- | --------------------------------------- |
-| map         | `/scarab:migration-map`         | Scan project, generate architecture map |
-| research    | `/scarab:migration-research`    | Research best practices                 |
-| discuss     | `/scarab:migration-discuss`     | Brainstorm with user, generate spec     |
-| assumptions | `/scarab:migration-assumptions` | Review Agent assumptions                |
-| plan        | `/scarab:migration-plan`        | Generate execution plan                 |
-| task        | `/scarab:migration-task`        | Split plan into chunks & tasks          |
-| execute     | `/scarab:migration-execute`     | Parallel sub-agent execution            |
-| verify      | `/scarab:migration-verify`      | Verify results                          |
-| audit       | `/scarab:migration-audit`       | Audit completion status                 |
-| complete    | `/scarab:migration-complete`    | Archive & cleanup                       |
+| Phase       | Command               | What it does                            |
+| ----------- | --------------------- | --------------------------------------- |
+| map         | `/scarab:map`         | Scan project, generate architecture map |
+| research    | `/scarab:research`    | Research best practices                 |
+| discuss     | `/scarab:discuss`     | Brainstorm with user, generate spec     |
+| assumptions | `/scarab:assumptions` | Review Agent assumptions                |
+| plan        | `/scarab:plan`        | Generate execution plan                 |
+| task        | `/scarab:task`        | Split plan into chunks & tasks          |
+| execute     | `/scarab:execute`     | Parallel sub-agent execution            |
+| verify      | `/scarab:verify`      | Verify results                          |
+| audit       | `/scarab:audit`       | Audit completion status                 |
+| complete    | `/scarab:complete`    | Archive & cleanup                       |
 
 ## CLI Tool
 
@@ -87,11 +87,11 @@ scarab/
 
 ## Runtime Support
 
-| Runtime     | Commands              | Install Location      |
-| ----------- | --------------------- | --------------------- |
-| Claude Code | `/scarab:migration-*` | `~/.claude/`          |
-| OpenCode    | `/scarab-migration-*` | `~/.config/opencode/` |
-| Codex CLI   | `$scarab-migration-*` | `~/.codex/`           |
+| Runtime     | Commands    | Install Location      |
+| ----------- | ----------- | --------------------- |
+| Claude Code | `/scarab:*` | `~/.claude/`          |
+| OpenCode    | `/scarab-*` | `~/.config/opencode/` |
+| Codex CLI   | `$scarab-*` | `~/.codex/`           |
 
 ## Adding Custom Workflows
 

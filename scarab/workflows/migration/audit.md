@@ -1,6 +1,6 @@
 ---
-name: scarab-migration-audit
-description: "审计阶段。当 scarab-migration-orchestrator 指示进入 audit 阶段，或用户说「审计迁移」「audit migration」「迁移完成情况」时触发。审计当前项目重构完成情况。"
+name: scarab-audit
+description: "审计阶段。当 scarab-orchestrator 指示进入 audit 阶段，或用户说「审计迁移」「audit migration」「迁移完成情况」时触发。审计当前项目重构完成情况。"
 ---
 
 # Migration Audit — 迁移完成度审计
@@ -145,7 +145,7 @@ description: "审计阶段。当 scarab-migration-orchestrator 指示进入 audi
    git add .scarab/
    git commit -m "chore(migration): complete audit phase - XX% completion rate"
    ```
-5. 告诉用户审计结果摘要，提示加载 `scarab-migration-complete` workflow。
+5. 告诉用户审计结果摘要，提示加载 `scarab-complete` workflow。
 
 ## 质量标准
 

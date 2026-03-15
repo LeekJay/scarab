@@ -1,5 +1,5 @@
 ---
-name: scarab-migration-orchestrator
+name: scarab-orchestrator
 description: "主编排器。当用户提到「迁移」「migrate」「重构迁移」「架构迁移」「开始迁移」「迁移进度」「下一步迁移」时触发。负责读取 workflow 状态、调度对应阶段 skill、管理全局生命周期。"
 ---
 
@@ -22,7 +22,7 @@ description: "主编排器。当用户提到「迁移」「migrate」「重构�
 .scarab/
 ├── workflow.json              # 主状态文件
 ├── artifacts/                 # 各阶段产物（共享文档）
-├── chunks/                    # 任务分块（scarab-migration-task 阶段产出）
+├── chunks/                    # 任务分块（scarab-task 阶段产出）
 ├── tasks/                     # 单任务状态
 ├── state/
 │   ├── progress.json          # 总进度统计
@@ -40,7 +40,7 @@ description: "主编排器。当用户提到「迁移」「migrate」「重构�
 1. 创建完整目录结构（artifacts/, chunks/, tasks/, state/, locks/）
 2. 初始化 `workflow.json`（参见 references/state-schema.md）
 3. 初始化 `.scarab/STATE.md`
-4. 告诉用户："迁移工作流已初始化。下一步请加载 `scarab-migration-map` workflow 开始项目架构梳理。"
+4. 告诉用户："迁移工作流已初始化。下一步请加载 `scarab-map` workflow 开始项目架构梳理。"
 
 ### Step 2: 读取当前状态
 
@@ -50,16 +50,16 @@ description: "主编排器。当用户提到「迁移」「migrate」「重构�
 
 | currentPhase  | 动作                                       |
 | ------------- | ------------------------------------------ |
-| `map`         | 提示用户加载 `scarab-migration-map` workflow         |
-| `research`    | 提示用户加载 `scarab-migration-research` workflow    |
-| `discuss`     | 提示用户加载 `scarab-migration-discuss` workflow     |
-| `assumptions` | 提示用户加载 `scarab-migration-assumptions` workflow |
-| `plan`        | 提示用户加载 `scarab-migration-plan` workflow        |
-| `task`        | 提示用户加载 `scarab-migration-task` workflow        |
-| `execute`     | 提示用户加载 `scarab-migration-execute` workflow     |
-| `verify`      | 提示用户加载 `scarab-migration-verify` workflow      |
-| `audit`       | 提示用户加载 `scarab-migration-audit` workflow       |
-| `complete`    | 提示用户加载 `scarab-migration-complete` workflow    |
+| `map`         | 提示用户加载 `scarab-map` workflow         |
+| `research`    | 提示用户加载 `scarab-research` workflow    |
+| `discuss`     | 提示用户加载 `scarab-discuss` workflow     |
+| `assumptions` | 提示用户加载 `scarab-assumptions` workflow |
+| `plan`        | 提示用户加载 `scarab-plan` workflow        |
+| `task`        | 提示用户加载 `scarab-task` workflow        |
+| `execute`     | 提示用户加载 `scarab-execute` workflow     |
+| `verify`      | 提示用户加载 `scarab-verify` workflow      |
+| `audit`       | 提示用户加载 `scarab-audit` workflow       |
+| `complete`    | 提示用户加载 `scarab-complete` workflow    |
 | `done`        | 告诉用户迁移已全部完成                     |
 
 ### Step 4: 显示进度摘要
@@ -75,7 +75,7 @@ description: "主编排器。当用户提到「迁移」「migrate」「重构�
 Chunks: 2/15 completed
 Tasks:  12/87 completed | 1 failed | 3 in_progress | 71 pending
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-下一步: 加载 scarab-migration-execute workflow 继续执行
+下一步: 加载 scarab-execute workflow 继续执行
 ```
 
 ## 阶段流转规则

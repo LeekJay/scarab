@@ -24,7 +24,7 @@ const VERSION = readVersionFromPackage();
 const FRONTMATTER_DELIMITER = "---";
 const FRONTMATTER_LINE_SPLIT_RE = /\r?\n/;
 const FRONTMATTER_DESCRIPTION_RE = /^description\s*:\s*(.+)$/i;
-const OPENCODE_COMMAND_FILE_RE = /^scarab-migration-.*\.md$/i;
+const OPENCODE_COMMAND_FILE_RE = /^scarab-.*\.md$/i;
 const CODEX_SKILL_DIR_RE = /^scarab-(migration|agent)-/i;
 const ESCAPE_BACKSLASH_RE = /\\/g;
 const ESCAPE_DOUBLE_QUOTE_RE = /\"/g;
@@ -248,9 +248,7 @@ function installClaudeRuntime(runtimeRoot, workflows, installedPaths, summary) {
     workflows,
     installedPaths,
   );
-  summary.usageCommands = workflows.map(
-    (wf) => `/scarab:migration-${wf.phase}`,
-  );
+  summary.usageCommands = workflows.map((wf) => `/scarab:${wf.phase}`);
 }
 
 function installOpenCodeRuntime(
@@ -269,9 +267,7 @@ function installOpenCodeRuntime(
     runtimeRoot,
     installedPaths,
   );
-  summary.usageCommands = workflows.map(
-    (wf) => `/scarab-migration-${wf.phase}`,
-  );
+  summary.usageCommands = workflows.map((wf) => `/scarab-${wf.phase}`);
 }
 
 function installCodexRuntime(runtimeRoot, workflows, installedPaths, summary) {
@@ -285,7 +281,7 @@ function installCodexRuntime(runtimeRoot, workflows, installedPaths, summary) {
     runtimeRoot,
     installedPaths,
   );
-  summary.usageCommands = workflows.map((wf) => `scarab-migration-${wf.phase}`);
+  summary.usageCommands = workflows.map((wf) => `scarab-${wf.phase}`);
   summary.usageHint = "";
 }
 
@@ -405,7 +401,7 @@ function generateClaudeCommandStubs(runtimeRoot, workflows, installedPaths) {
 
   let count = 0;
   for (const wf of workflows) {
-    const targetFile = path.join(commandsDir, `migration-${wf.phase}.md`);
+    const targetFile = path.join(commandsDir, `${wf.phase}.md`);
     const content = [
       "---",
       `description: \"${escapeQuotes(wf.description)}\"`,
@@ -439,10 +435,7 @@ function generateOpenCodeCommandStubs(runtimeRoot, workflows, installedPaths) {
 
   let count = 0;
   for (const wf of workflows) {
-    const targetFile = path.join(
-      commandsDir,
-      `scarab-migration-${wf.phase}.md`,
-    );
+    const targetFile = path.join(commandsDir, `scarab-${wf.phase}.md`);
     const content = [
       "---",
       `description: \"${escapeQuotes(wf.description)}\"`,
@@ -468,13 +461,13 @@ function generateCodexSkills(runtimeRoot, workflows, installedPaths) {
 
   let count = 0;
   for (const wf of workflows) {
-    const skillDir = path.join(skillsRoot, `scarab-migration-${wf.phase}`);
+    const skillDir = path.join(skillsRoot, `scarab-${wf.phase}`);
     const targetFile = path.join(skillDir, "SKILL.md");
     ensureDirectory(skillDir);
 
     const content = [
       "<codex_skill_adapter>",
-      `name: scarab-migration-${wf.phase}`,
+      `name: scarab-${wf.phase}`,
       `description: ${wf.description}`,
       `source: ~/.codex/scarab/workflows/migration/${wf.phase}.md`,
       "</codex_skill_adapter>",
@@ -776,11 +769,7 @@ function printRuntimeInstallSummary(result) {
   const lines = ["  - scarab/ (CLI tools + workflows + templates)"];
   appendCountLine(lines, result.agentsCount, "agent definition(s)");
   appendCountLine(lines, result.commandCount, "command stub(s)");
-  appendCountLine(
-    lines,
-    result.codexSkillsCount,
-    "Codex skill(s) (scarab-migration-*)",
-  );
+  appendCountLine(lines, result.codexSkillsCount, "Codex skill(s) (scarab-*)");
   appendCountLine(
     lines,
     result.convertedAgentSkillsCount,

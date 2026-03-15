@@ -1,6 +1,6 @@
 ---
-name: scarab-migration-discuss
-description: "头脑风暴阶段。当 scarab-migration-orchestrator 指示进入 discuss 阶段，或用户说「讨论迁移方案」「头脑风暴」「brainstorm migration」时触发。与用户协作生成架构 spec。"
+name: scarab-discuss
+description: "头脑风暴阶段。当 scarab-orchestrator 指示进入 discuss 阶段，或用户说「讨论迁移方案」「头脑风暴」「brainstorm migration」时触发。与用户协作生成架构 spec。"
 ---
 
 # Migration Discuss — 头脑风暴 & Spec 生成
@@ -116,7 +116,7 @@ description: "头脑风暴阶段。当 scarab-migration-orchestrator 指示进�
    git add .scarab/
    git commit -m "chore(migration): complete discuss phase - 架构迁移 spec"
    ```
-5. 告诉用户："Spec 已生成。下一步请加载 `scarab-migration-assumptions` workflow 审查执行假设。"
+5. 告诉用户："Spec 已生成。下一步请加载 `scarab-assumptions` workflow 审查执行假设。"
 
 ## 质量标准
 

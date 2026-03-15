@@ -6,7 +6,7 @@
 
 ```json
 {
-  "workflowId": "migration-{YYYY-MM-DD}-{NNN}",
+  "workflowId": "{YYYY-MM-DD}-{NNN}",
   "projectRoot": "/absolute/path/to/project",
   "createdAt": "ISO8601",
   "lastUpdated": "ISO8601",
@@ -128,7 +128,7 @@ pending → skipped (用户要求)
 }
 ```
 
-此文件由 `scarab-migration-execute` 和 `scarab-migration-verify` 阶段实时更新。
+此文件由 `scarab-execute` 和 `scarab-verify` 阶段实时更新。
 
 ## 3. chunk-{NNN}.json — 任务分块
 

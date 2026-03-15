@@ -1,6 +1,6 @@
 ---
-name: scarab-migration-task
-description: "任务拆分阶段。当 scarab-migration-orchestrator 指示进入 task 阶段，或用户说「拆分任务」「create tasks」「生成 chunk」时触发。将 plan 拆分为细粒度的 Chunk 和 Task。"
+name: scarab-task
+description: "任务拆分阶段。当 scarab-orchestrator 指示进入 task 阶段，或用户说「拆分任务」「create tasks」「生成 chunk」时触发。将 plan 拆分为细粒度的 Chunk 和 Task。"
 ---
 
 # Migration Task — 任务拆分
@@ -178,7 +178,7 @@ description: "任务拆分阶段。当 scarab-migration-orchestrator 指示进�
    git add .scarab/
    git commit -m "chore(migration): complete task phase - 生成 N chunks, M tasks"
    ```
-5. 告诉用户："任务拆分完成（N chunks, M tasks）。下一步请加载 `scarab-migration-execute` workflow 开始执行。"
+5. 告诉用户："任务拆分完成（N chunks, M tasks）。下一步请加载 `scarab-execute` workflow 开始执行。"
 
 ## 质量标准
 

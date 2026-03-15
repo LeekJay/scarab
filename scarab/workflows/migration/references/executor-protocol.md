@@ -1,6 +1,6 @@
 # 子 Agent 执行协议
 
-本文档定义了 scarab-migration-execute 阶段子 Agent 的执行规范。
+本文档定义了 scarab-execute 阶段子 Agent 的执行规范。
 
 ## 子 Agent 角色
 

@@ -15,11 +15,11 @@ The installer prompts you to select:
 
 ## Supported Runtimes
 
-| Runtime     | Command Syntax          | Config Location       |
-| ----------- | ----------------------- | --------------------- |
-| Claude Code | `/scarab:migration-map` | `~/.claude/`          |
-| OpenCode    | `/scarab-migration-map` | `~/.config/opencode/` |
-| Codex CLI   | `$scarab-migration-map` | `~/.codex/`           |
+| Runtime     | Command Syntax | Config Location       |
+| ----------- | -------------- | --------------------- |
+| Claude Code | `/scarab:map`  | `~/.claude/`          |
+| OpenCode    | `/scarab-map`  | `~/.config/opencode/` |
+| Codex CLI   | `$scarab-map`  | `~/.codex/`           |
 
 ## Quick Start
 
@@ -36,7 +36,7 @@ This creates `.scarab/STATE.md` — the workflow state file.
 ### 2. Start the orchestrator
 
 ```
-/scarab:migration-orchestrator
+/scarab:orchestrator
 ```
 
 The orchestrator reads STATE.md, determines the current phase, and routes you to the correct workflow.
@@ -44,16 +44,16 @@ The orchestrator reads STATE.md, determines the current phase, and routes you to
 ### 3. Or run individual phases
 
 ```
-/scarab:migration-map          # Architecture mapping
-/scarab:migration-research     # Best practices research
-/scarab:migration-discuss      # Brainstorm with user → generate spec
-/scarab:migration-assumptions  # Review Agent assumptions
-/scarab:migration-plan         # Generate execution plan
-/scarab:migration-task         # Split plan into chunks & tasks
-/scarab:migration-execute      # Parallel sub-agent execution
-/scarab:migration-verify       # Verify results
-/scarab:migration-audit        # Audit completion status
-/scarab:migration-complete     # Archive & cleanup
+/scarab:map          # Architecture mapping
+/scarab:research     # Best practices research
+/scarab:discuss      # Brainstorm with user → generate spec
+/scarab:assumptions  # Review Agent assumptions
+/scarab:plan         # Generate execution plan
+/scarab:task         # Split plan into chunks & tasks
+/scarab:execute      # Parallel sub-agent execution
+/scarab:verify       # Verify results
+/scarab:audit        # Audit completion status
+/scarab:complete     # Archive & cleanup
 ```
 
 ## Architecture

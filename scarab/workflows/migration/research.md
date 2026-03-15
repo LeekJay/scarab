@@ -1,6 +1,6 @@
 ---
-name: scarab-migration-research
-description: "最佳实践调研阶段。当 scarab-migration-orchestrator 指示进入 research 阶段，或用户说「调研」「research」「最佳实践」「怎么重构」时触发。联网调研架构重构最佳方案。"
+name: scarab-research
+description: "最佳实践调研阶段。当 scarab-orchestrator 指示进入 research 阶段，或用户说「调研」「research」「最佳实践」「怎么重构」时触发。联网调研架构重构最佳方案。"
 ---
 
 # Migration Research — 最佳实践调研
@@ -112,7 +112,7 @@ description: "最佳实践调研阶段。当 scarab-migration-orchestrator 指�
    git add .scarab/
    git commit -m "chore(migration): complete research phase - 最佳实践调研"
    ```
-5. 告诉用户："调研完成。下一步请加载 `scarab-migration-discuss` workflow 进行头脑风暴。"
+5. 告诉用户："调研完成。下一步请加载 `scarab-discuss` workflow 进行头脑风暴。"
 
 ## 质量标准
 

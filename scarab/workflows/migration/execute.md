@@ -1,6 +1,6 @@
 ---
-name: scarab-migration-execute
-description: "执行阶段。当 scarab-migration-orchestrator 指示进入 execute 阶段，或用户说「执行迁移」「开始执行」「execute migration」「迁移下一批」时触发。并行派发子 Agent 执行 chunk 内的 tasks。"
+name: scarab-execute
+description: "执行阶段。当 scarab-orchestrator 指示进入 execute 阶段，或用户说「执行迁移」「开始执行」「execute migration」「迁移下一批」时触发。并行派发子 Agent 执行 chunk 内的 tasks。"
 ---
 
 # Migration Execute — 并行执行迁移任务
@@ -59,7 +59,7 @@ description: "执行阶段。当 scarab-migration-orchestrator 指示进入 exec
 
 > **宿主工具适配说明**：
 >
-> - **Claude Code**：使用 `Agent` 工具，每个 task 一次调用。如果项目中定义了 `.claude/agents/migration-worker.md` 子 Agent，优先使用它。在同一轮中发起多个 `Agent` 调用即可并行。
+> - **Claude Code**：使用 `Agent` 工具，每个 task 一次调用。如果项目中定义了 `.claude/agents/worker.md` 子 Agent，优先使用它。在同一轮中发起多个 `Agent` 调用即可并行。
 > - **OpenCode**：使用 `task` 工具，每个 task 一次调用。在同一轮中发起多个 `task` 调用即可并行。
 > - **Codex CLI**：用自然语言描述并行迁移需求。对于大批量（10+ 文件），使用 `spawn_agents_on_csv` 工具，每行一个文件。
 
@@ -178,7 +178,7 @@ description: "执行阶段。当 scarab-migration-orchestrator 指示进入 exec
    Chunks: {completed}/{total}
    Tasks:  {completed} completed | {failed} failed | {escalated} escalated
    ━━━━━━━━━━━━━━━━━━━━
-   下一步: 加载 scarab-migration-verify workflow 验证执行结果
+   下一步: 加载 scarab-verify workflow 验证执行结果
    ```
 
 ## 恢复执行

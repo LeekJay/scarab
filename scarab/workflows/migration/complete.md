@@ -1,6 +1,6 @@
 ---
-name: scarab-migration-complete
-description: "归档阶段。当 scarab-migration-orchestrator 指示进入 complete 阶段，或用户说「完成迁移」「归档」「migration complete」时触发。归档迁移产物，清理临时文件。"
+name: scarab-complete
+description: "归档阶段。当 scarab-orchestrator 指示进入 complete 阶段，或用户说「完成迁移」「归档」「migration complete」时触发。归档迁移产物，清理临时文件。"
 ---
 
 # Migration Complete — 归档与清理

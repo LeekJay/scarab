@@ -1,6 +1,6 @@
 ---
-name: scarab-migration-map
-description: "架构梳理阶段。当 scarab-migration-orchestrator 指示进入 map 阶段，或用户说「梳理架构」「分析项目结构」「architecture map」时触发。扫描项目，生成架构地图。"
+name: scarab-map
+description: "架构梳理阶段。当 scarab-orchestrator 指示进入 map 阶段，或用户说「梳理架构」「分析项目结构」「architecture map」时触发。扫描项目，生成架构地图。"
 ---
 
 # Migration Map — 项目架构梳理
@@ -142,7 +142,7 @@ npx tsx scripts/audit-layering.ts
    git add .scarab/
    git commit -m "chore(migration): complete map phase - 项目架构梳理"
    ```
-5. 告诉用户："架构梳理完成。下一步请加载 `scarab-migration-research` workflow 进行最佳实践调研。"
+5. 告诉用户："架构梳理完成。下一步请加载 `scarab-research` workflow 进行最佳实践调研。"
 
 ## 质量标准
 

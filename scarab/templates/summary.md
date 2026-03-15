@@ -15,7 +15,7 @@ This document defines the standard format for Scarab phase summaries.
 ```yaml
 ---
 phase: execute
-plan: architecture-migration-p7
+plan: architecture-p7
 one_liner: "完成执行阶段核心任务并通过验证"
 key_files: [src/a.ts, src/b.ts, .scarab/phases/07-execute/PLAN.md]
 decisions:
@@ -71,7 +71,7 @@ If a plan exists but `SUMMARY.md` is missing, status should not be treated as co
 ```markdown
 ---
 phase: verify
-plan: architecture-migration-p8
+plan: architecture-p8
 one_liner: "验证阶段完成，关键回归检查通过"
 key_files:
   [.scarab/phases/08-verify/PLAN.md, .scarab/phases/08-verify/SUMMARY.md]

@@ -1,6 +1,6 @@
 ---
-name: scarab-migration-verify
-description: "验证阶段。当 scarab-migration-orchestrator 指示进入 verify 阶段，或用户说「验证迁移」「verify migration」「检查迁移结果」时触发。全面验证执行结果的正确性。"
+name: scarab-verify
+description: '验证阶段。当 scarab-orchestrator 指示进入 verify 阶段，或用户说「验证迁移」「verify migration」「检查迁移结果」时触发。全面验证执行结果的正确性。'
 ---
 
 # Migration Verify — 验证执行结果
@@ -140,7 +140,7 @@ npx vitest run 2>&1 || echo "无测试或测试失败"
    git add .scarab/
    git commit -m "chore(migration): complete verify phase - N/M tasks passed"
    ```
-5. 告诉用户验证结果摘要，提示加载 `scarab-migration-audit` workflow。
+5. 告诉用户验证结果摘要，提示加载 `scarab-audit` workflow。
 
 ## 禁止行为
 

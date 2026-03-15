@@ -1,6 +1,6 @@
 ---
-name: scarab-migration-assumptions
-description: "假设审查阶段。当 scarab-migration-orchestrator 指示进入 assumptions 阶段，或用户说「查看假设」「review assumptions」「Agent 打算怎么做」时触发。展示 Agent 的执行假设供人工审查。"
+name: scarab-assumptions
+description: "假设审查阶段。当 scarab-orchestrator 指示进入 assumptions 阶段，或用户说「查看假设」「review assumptions」「Agent 打算怎么做」时触发。展示 Agent 的执行假设供人工审查。"
 ---
 
 # Migration Assumptions — 执行假设审查
@@ -147,7 +147,7 @@ description: "假设审查阶段。当 scarab-migration-orchestrator 指示进�
    git add .scarab/
    git commit -m "chore(migration): complete assumptions phase - 执行假设审查"
    ```
-5. 告诉用户："假设审查完成。下一步请加载 `scarab-migration-plan` workflow 制定详细执行计划。"
+5. 告诉用户："假设审查完成。下一步请加载 `scarab-plan` workflow 制定详细执行计划。"
 
 ## 质量标准
 

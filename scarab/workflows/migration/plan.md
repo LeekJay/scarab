@@ -1,6 +1,6 @@
 ---
-name: scarab-migration-plan
-description: "执行计划阶段。当 scarab-migration-orchestrator 指示进入 plan 阶段，或用户说「制定计划」「migration plan」「执行计划」时触发。基于 spec 和假设生成详细的迁移执行计划。"
+name: scarab-plan
+description: "执行计划阶段。当 scarab-orchestrator 指示进入 plan 阶段，或用户说「制定计划」「migration plan」「执行计划」时触发。基于 spec 和假设生成详细的迁移执行计划。"
 ---
 
 # Migration Plan — 详细执行计划
@@ -140,7 +140,7 @@ npx tsx scripts/audit-layering.ts
    git add .scarab/
    git commit -m "chore(migration): complete plan phase - 详细执行计划"
    ```
-5. 告诉用户："执行计划已生成。下一步请加载 `scarab-migration-task` workflow 将计划拆分为可执行任务。"
+5. 告诉用户："执行计划已生成。下一步请加载 `scarab-task` workflow 将计划拆分为可执行任务。"
 
 ## 质量标准
 

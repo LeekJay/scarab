@@ -15,7 +15,7 @@ This document defines the standard format for Scarab phase plan files (`PLAN.md`
 ```yaml
 ---
 phase: execute
-plan: architecture-migration-p7
+plan: architecture-p7
 wave: 1
 depends_on: [task-validate, task-generate]
 files_modified: [src/a.ts, src/b.ts]
