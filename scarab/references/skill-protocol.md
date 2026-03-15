@@ -32,9 +32,10 @@ Field requirements:
 3. Update status to `in_progress`.
 4. Do the phase work.
 5. Write output artifacts.
-6. Update `STATE.md` (phase complete, advance `current_phase`).
-7. Release lock.
-8. Create git commit.
+6. **Run quality gate checks** (see Quality Gate section).
+7. Update `STATE.md` (phase complete, advance `current_phase`).
+8. Release lock.
+9. Create git commit.
 
 No phase skill may reorder or skip these steps.
 
@@ -115,6 +116,34 @@ Before returning control to orchestrator, confirm:
 - Lock lifecycle was respected.
 - `SUMMARY.md` exists for completed phase.
 - State reflects true phase status.
+- Quality gate checks passed (or violations documented).
 - Commit step executed or explicitly escalated.
 
 Any missing item means protocol non-compliance.
+
+## Quality Gate
+
+All phase skills that produce or modify code must run quality checks before marking phase complete. See `scarab/references/quality-gates.md` for the full standard.
+
+### Mandatory Checks (code-producing phases)
+
+Before step 7 (Update State), verify all changed files against:
+
+- [ ] 所有函数 ≤40 行
+- [ ] 嵌套 ≤3 层
+- [ ] 无魔法数字/字符串（字面量已提取为常量）
+- [ ] 无死代码
+- [ ] 无 copy-paste 超过 2 次的重复逻辑
+- [ ] 无 Stringly Typed（能用枚举/联合类型的地方不用字符串）
+- [ ] 无 Boolean Blindness（无连续布尔参数）
+- [ ] 注释与代码一致
+
+### Gate Behavior
+
+- 硬性禁令违规 → 阻断：必须修复后才能标记 phase complete
+- 认知陷阱违规 → 警告：记录到 SUMMARY.md，不阻断
+- 过度设计违规 → 建议：记录到 SUMMARY.md，由人工决定
+
+### Non-Code Phases
+
+研究、讨论、假设审查等不产生代码的阶段，跳过代码质量检查，但仍需确认产物完整性。

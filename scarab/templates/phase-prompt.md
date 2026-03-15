@@ -68,6 +68,12 @@ Every actionable unit must use this exact shape:
   <read_first>context-file1.ts, context-file2.ts</read_first>
   <action>Concrete implementation instructions</action>
   <verify>Verification command or check</verify>
+  <quality_check>
+    - 所有新增/修改函数 ≤40 行
+    - 嵌套 ≤3 层
+    - 无魔法数字/字符串
+    - 无 copy-paste 重复逻辑
+  </quality_check>
   <acceptance_criteria>
     - Criterion 1
     - Criterion 2
@@ -83,6 +89,7 @@ Element guidance:
 - `<read_first>`: required context files to inspect before action.
 - `<action>`: direct executable instructions.
 - `<verify>`: command/check proving success.
+- `<quality_check>`: quality gate items from `scarab/references/quality-gates.md`. Must pass before task is marked done.
 - `<acceptance_criteria>`: objective success criteria.
 - `<done>`: concrete completion statement.
 

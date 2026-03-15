@@ -16,6 +16,7 @@ This workflow is tool-agnostic. Use natural language dispatch and adapt to host 
 3. One active phase at a time unless a phase plan explicitly allows parallel waves.
 4. Prefer deterministic, restart-safe execution over optimistic progression.
 5. Never skip unresolved checkpoints or failed verifications.
+6. All code-producing phases must pass quality gates before completion. See `scarab/references/quality-gates.md`.
 
 ## Initialization
 

@@ -74,20 +74,82 @@ function parseScalar(raw) {
   return value;
 }
 
+function lineIndent(line) {
+  return line.match(/^\s*/)[0].length;
+}
+
+function skipBlanks(lines, start) {
+  let j = start;
+  while (j < lines.length && lines[j].trim() === "") j += 1;
+  return j;
+}
+
+function parseBlockArray(lines, start, baseIndent) {
+  const items = [];
+  let k = start;
+  while (k < lines.length) {
+    const current = lines[k];
+    if (!current.trim()) {
+      k += 1;
+      continue;
+    }
+    if (lineIndent(current) <= baseIndent) break;
+    const trimmed = current.trim();
+    if (!trimmed.startsWith("- ")) break;
+    items.push(parseScalar(trimmed.slice(2).trim()));
+    k += 1;
+  }
+  return { value: items, end: k };
+}
+
+function parseBlockObject(lines, start, baseIndent) {
+  const child = {};
+  let k = start;
+  while (k < lines.length) {
+    const current = lines[k];
+    if (!current.trim()) {
+      k += 1;
+      continue;
+    }
+    if (lineIndent(current) <= baseIndent) break;
+    const m = current.match(/^(\s*)([^:#\n][^:\n]*):\s*(.*)$/);
+    if (!m) {
+      k += 1;
+      continue;
+    }
+    child[m[2].trim()] = parseScalar(m[3] || "");
+    k += 1;
+  }
+  return { value: child, end: k };
+}
+
+function parseNestedValue(lines, start, baseIndent) {
+  const j = skipBlanks(lines, start);
+  if (j >= lines.length) return { value: "", end: j };
+
+  if (lineIndent(lines[j]) <= baseIndent) return { value: "", end: j };
+
+  if (lines[j].trim().startsWith("- ")) {
+    return parseBlockArray(lines, j, baseIndent);
+  }
+  return parseBlockObject(lines, j, baseIndent);
+}
+
+const KEY_VALUE_RE = /^(\s*)([^:#\n][^:\n]*):\s*(.*)$/;
+
 function parseYaml(yaml) {
   const lines = yaml.replace(/\r\n/g, "\n").split("\n");
   const root = {};
   let i = 0;
 
   while (i < lines.length) {
-    const line = lines[i];
-    const trimmed = line.trim();
+    const trimmed = lines[i].trim();
     if (!trimmed || trimmed.startsWith("#")) {
       i += 1;
       continue;
     }
 
-    const match = line.match(/^(\s*)([^:#\n][^:\n]*):\s*(.*)$/);
+    const match = lines[i].match(KEY_VALUE_RE);
     if (!match) {
       i += 1;
       continue;
@@ -95,81 +157,17 @@ function parseYaml(yaml) {
 
     const baseIndent = match[1].length;
     const key = match[2].trim();
-    const rest = match[3] || "";
+    const rest = (match[3] || "").trim();
 
-    if (rest.trim() !== "") {
+    if (rest !== "") {
       root[key] = parseScalar(rest);
       i += 1;
       continue;
     }
 
-    let j = i + 1;
-    while (j < lines.length && lines[j].trim() === "") {
-      j += 1;
-    }
-
-    if (j >= lines.length) {
-      root[key] = "";
-      i = j;
-      continue;
-    }
-
-    const nextLine = lines[j];
-    const nextIndent = nextLine.match(/^\s*/)[0].length;
-    if (nextIndent <= baseIndent) {
-      root[key] = "";
-      i = j;
-      continue;
-    }
-
-    const nextTrimmed = nextLine.trim();
-    if (nextTrimmed.startsWith("- ")) {
-      const items = [];
-      let k = j;
-      while (k < lines.length) {
-        const current = lines[k];
-        if (!current.trim()) {
-          k += 1;
-          continue;
-        }
-        const currentIndent = current.match(/^\s*/)[0].length;
-        if (currentIndent <= baseIndent) break;
-        const currentTrimmed = current.trim();
-        if (!currentTrimmed.startsWith("- ")) break;
-        items.push(parseScalar(currentTrimmed.slice(2).trim()));
-        k += 1;
-      }
-      root[key] = items;
-      i = k;
-      continue;
-    }
-
-    const child = {};
-    let k = j;
-    while (k < lines.length) {
-      const current = lines[k];
-      if (!current.trim()) {
-        k += 1;
-        continue;
-      }
-
-      const currentIndent = current.match(/^\s*/)[0].length;
-      if (currentIndent <= baseIndent) break;
-
-      const childMatch = current.match(/^(\s*)([^:#\n][^:\n]*):\s*(.*)$/);
-      if (!childMatch) {
-        k += 1;
-        continue;
-      }
-
-      const childKey = childMatch[2].trim();
-      const childRest = childMatch[3] || "";
-      child[childKey] = parseScalar(childRest);
-      k += 1;
-    }
-
-    root[key] = child;
-    i = k;
+    const nested = parseNestedValue(lines, i + 1, baseIndent);
+    root[key] = nested.value;
+    i = nested.end;
   }
 
   return root;

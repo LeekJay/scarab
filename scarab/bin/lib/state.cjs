@@ -117,32 +117,22 @@ function normalizeStatus(raw) {
   return String(raw).trim().toLowerCase().replace(/\s+/g, "_");
 }
 
-function syncStateFrontmatter(content, cwd) {
-  void cwd;
-  const parsed = frontmatter.parse(content || "");
-  const body = parsed.content;
-  const existing = parsed.data || {};
-
-  const workflow =
-    stateExtractField(body, "Workflow") || existing.workflow || "";
+function derivePhaseStats(body, existing) {
   const phaseField = stateExtractField(body, "Phase");
   const phaseInfo = parseCurrentPhase(phaseField);
-  const status = normalizeStatus(
-    stateExtractField(body, "Status") || existing.status || "initialized",
-  );
   const rows = parsePhaseStatusRows(body);
   const progressFromBody = extractProgressPct(body);
 
-  const phasesTotal =
+  const total =
     phaseInfo.total || rows.length || Number(existing.phases_total) || 0;
-  const phasesCompleted = rows.filter((row) =>
+  const completed = rows.filter((row) =>
     ["completed", "done"].includes(row.status.toLowerCase()),
   ).length;
-  const progressPct =
+  const pct =
     progressFromBody !== null
       ? progressFromBody
-      : phasesTotal > 0
-        ? Math.round((phasesCompleted / phasesTotal) * 100)
+      : total > 0
+        ? Math.round((completed / total) * 100)
         : Number(existing.progress_pct) || 0;
 
   const currentPhase =
@@ -153,17 +143,34 @@ function syncStateFrontmatter(content, cwd) {
     existing.current_phase ||
     "";
 
-  const nextFrontmatter = {
-    workflow,
-    current_phase: currentPhase,
-    status,
-    created_at: existing.created_at || timestamp(),
-    phases_total: phasesTotal,
-    phases_completed: phasesCompleted,
-    progress_pct: progressPct,
-  };
+  return { total, completed, pct, currentPhase };
+}
 
-  return frontmatter.stringify(nextFrontmatter, body);
+function syncStateFrontmatter(content, cwd) {
+  void cwd;
+  const parsed = frontmatter.parse(content || "");
+  const body = parsed.content;
+  const existing = parsed.data || {};
+
+  const workflow =
+    stateExtractField(body, "Workflow") || existing.workflow || "";
+  const status = normalizeStatus(
+    stateExtractField(body, "Status") || existing.status || "initialized",
+  );
+  const stats = derivePhaseStats(body, existing);
+
+  return frontmatter.stringify(
+    {
+      workflow,
+      current_phase: stats.currentPhase,
+      status,
+      created_at: existing.created_at || timestamp(),
+      phases_total: stats.total,
+      phases_completed: stats.completed,
+      progress_pct: stats.pct,
+    },
+    body,
+  );
 }
 
 function readStateMd(statePath) {
@@ -203,26 +210,22 @@ function normalizePhaseName(phase) {
   return "";
 }
 
-function initStateMd(scarabRoot, workflowName, phases) {
-  const statePath = path.join(scarabRoot, ".scarab", "STATE.md");
-  const createdAt = timestamp();
-  const createdDate = createdAt.slice(0, 10);
-  const phaseList = (Array.isArray(phases) ? phases : [])
-    .map(normalizePhaseName)
-    .filter(Boolean);
+function buildInitialBody(workflowName, phaseList, createdDate) {
   const total = phaseList.length;
   const current = phaseList[0] || "map";
+  const phaseLabel =
+    total > 0 ? `1 of ${total} (${current})` : `0 of 0 (${current})`;
 
   const rows = phaseList
-    .map((phase, index) => `| ${index + 1} | ${phase} | pending | - | - |`)
+    .map((phase, i) => `| ${i + 1} | ${phase} | pending | - | - |`)
     .join("\n");
 
-  const body = [
+  return [
     "# Scarab Workflow State",
     "",
     "## Current Position",
     `Workflow: ${workflowName}`,
-    `Phase: ${total > 0 ? `1 of ${total} (${current})` : `0 of 0 (${current})`}`,
+    `Phase: ${phaseLabel}`,
     "Status: Initialized",
     `Last activity: ${createdDate} - Workflow created`,
     "",
@@ -234,8 +237,23 @@ function initStateMd(scarabRoot, workflowName, phases) {
     rows,
     "",
   ]
-    .filter((line, index, arr) => !(line === "" && arr[index - 1] === ""))
+    .filter((line, i, arr) => !(line === "" && arr[i - 1] === ""))
     .join("\n");
+}
+
+function initStateMd(scarabRoot, workflowName, phases) {
+  const statePath = path.join(scarabRoot, ".scarab", "STATE.md");
+  const createdAt = timestamp();
+  const phaseList = (Array.isArray(phases) ? phases : [])
+    .map(normalizePhaseName)
+    .filter(Boolean);
+
+  const body = buildInitialBody(
+    workflowName,
+    phaseList,
+    createdAt.slice(0, 10),
+  );
+  const current = phaseList[0] || "map";
 
   const initial = frontmatter.stringify(
     {
@@ -243,7 +261,7 @@ function initStateMd(scarabRoot, workflowName, phases) {
       current_phase: current,
       status: "initialized",
       created_at: createdAt,
-      phases_total: total,
+      phases_total: phaseList.length,
       phases_completed: 0,
       progress_pct: 0,
     },
