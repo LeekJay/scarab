@@ -205,7 +205,7 @@ function progressBar(percent) {
 function normalizePhaseName(phase) {
   if (typeof phase === "string") return phase;
   if (phase && typeof phase === "object") {
-    return phase.name || phase.phase || String(phase.id || "").trim();
+    return String(phase.id || phase.phase || phase.name || "").trim();
   }
   return "";
 }
@@ -242,7 +242,7 @@ function buildInitialBody(workflowName, phaseList, createdDate) {
 }
 
 function initStateMd(scarabRoot, workflowName, phases) {
-  const statePath = path.join(scarabRoot, ".scarab", "STATE.md");
+  const statePath = path.join(scarabRoot, "STATE.md");
   const createdAt = timestamp();
   const phaseList = (Array.isArray(phases) ? phases : [])
     .map(normalizePhaseName)

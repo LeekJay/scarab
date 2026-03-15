@@ -27,7 +27,7 @@ function findArtifactRoot(cwd) {
     const artifactDir = path.join(current, ".scarab");
     try {
       if (fs.statSync(artifactDir).isDirectory()) {
-        return current;
+        return artifactDir;
       }
     } catch (_) {
       // Continue walking up until the filesystem root.
