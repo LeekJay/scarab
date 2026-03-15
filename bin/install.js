@@ -1,0 +1,760 @@
+#!/usr/bin/env node
+/**
+ * Scarab Installer
+ * Installs Scarab workflows, agents, and CLI tools to the appropriate runtime directory.
+ * Usage: npx scarab-ai
+ */
+
+"use strict";
+
+const fs = require("fs");
+const path = require("path");
+const readline = require("readline");
+
+const PKG_ROOT = path.resolve(__dirname, "..");
+const SCARAB_SOURCE_DIR = path.join(PKG_ROOT, "scarab");
+const AGENTS_SOURCE_DIR = path.join(PKG_ROOT, "agents");
+const WORKFLOWS_MIGRATION_DIR = path.join(
+  SCARAB_SOURCE_DIR,
+  "workflows",
+  "migration",
+);
+const VERSION = readVersionFromPackage();
+
+const RUNTIME_ORDER = ["claude", "opencode", "codex"];
+const RUNTIME_META = {
+  claude: {
+    key: "claude",
+    label: "Claude Code",
+    globalPath: path.join(".claude"),
+    localPath: path.join(".claude"),
+  },
+  opencode: {
+    key: "opencode",
+    label: "OpenCode",
+    globalPath: path.join(".config", "opencode"),
+    localPath: path.join(".opencode"),
+  },
+  codex: {
+    key: "codex",
+    label: "Codex CLI",
+    globalPath: path.join(".codex"),
+    localPath: path.join(".codex"),
+  },
+};
+
+main().catch((error) => {
+  console.error(`❌ Install failed: ${error.message}`);
+  process.exitCode = 1;
+});
+
+async function main() {
+  ensureSourceExists();
+
+  const args = parseArgs(process.argv.slice(2));
+  const uninstall = args.uninstall;
+  const homeDir = process.env.HOME || process.env.USERPROFILE;
+  if (!homeDir) {
+    throw new Error("Cannot resolve home directory from HOME or USERPROFILE");
+  }
+
+  const rl = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout,
+  });
+
+  try {
+    const runtimeSelection = await promptRuntimeSelection(rl, homeDir);
+    const scope = await promptScopeSelection(rl);
+    const selectedRuntimes = resolveRuntimeSelection(runtimeSelection);
+
+    const results = [];
+    for (const runtimeKey of selectedRuntimes) {
+      const runtimeRoot = resolveRuntimeRoot(runtimeKey, scope, homeDir);
+      if (uninstall) {
+        const result = uninstallRuntime(runtimeKey, runtimeRoot, scope);
+        results.push(result);
+      } else {
+        const result = installRuntime(runtimeKey, runtimeRoot, scope);
+        results.push(result);
+      }
+    }
+
+    printPostInstallSummary(results, scope, uninstall);
+  } finally {
+    rl.close();
+  }
+}
+
+function readVersionFromPackage() {
+  const packageJsonPath = path.join(PKG_ROOT, "package.json");
+  try {
+    const raw = fs.readFileSync(packageJsonPath, "utf8");
+    const json = JSON.parse(raw);
+    return json.version || "0.0.0";
+  } catch (_) {
+    return "0.0.0";
+  }
+}
+
+function parseArgs(argv) {
+  return {
+    uninstall: argv.includes("--uninstall"),
+  };
+}
+
+function ensureSourceExists() {
+  if (!fs.existsSync(SCARAB_SOURCE_DIR)) {
+    throw new Error(`Source directory not found: ${SCARAB_SOURCE_DIR}`);
+  }
+  if (!fs.existsSync(WORKFLOWS_MIGRATION_DIR)) {
+    throw new Error(
+      `Migration workflow directory not found: ${WORKFLOWS_MIGRATION_DIR}`,
+    );
+  }
+}
+
+function detectRuntimes(homeDir) {
+  const detected = {};
+  for (const key of RUNTIME_ORDER) {
+    const absolute = path.join(homeDir, RUNTIME_META[key].globalPath);
+    detected[key] = fs.existsSync(absolute);
+  }
+  return detected;
+}
+
+async function promptRuntimeSelection(rl, homeDir) {
+  const detected = detectRuntimes(homeDir);
+  const options = [
+    {
+      value: "claude",
+      label: `${RUNTIME_META.claude.label}${detected.claude ? " (detected)" : ""}`,
+    },
+    {
+      value: "opencode",
+      label: `${RUNTIME_META.opencode.label}${detected.opencode ? " (detected)" : ""}`,
+    },
+    {
+      value: "codex",
+      label: `${RUNTIME_META.codex.label}${detected.codex ? " (detected)" : ""}`,
+    },
+    { value: "all", label: "All of the above" },
+  ];
+  return promptSelection(rl, "Select runtime to install/uninstall:", options);
+}
+
+async function promptScopeSelection(rl) {
+  const options = [
+    { value: "global", label: "Global (user-level, ~/.<runtime>/)" },
+    { value: "local", label: "Local (project-level, ./.<runtime>/)" },
+  ];
+  return promptSelection(rl, "Select install scope:", options);
+}
+
+function resolveRuntimeSelection(selection) {
+  if (selection === "all") {
+    return [...RUNTIME_ORDER];
+  }
+  return [selection];
+}
+
+function resolveRuntimeRoot(runtimeKey, scope, homeDir) {
+  const meta = RUNTIME_META[runtimeKey];
+  if (!meta) {
+    throw new Error(`Unsupported runtime: ${runtimeKey}`);
+  }
+  if (scope === "global") {
+    return path.join(homeDir, meta.globalPath);
+  }
+  return path.join(process.cwd(), meta.localPath);
+}
+
+function installRuntime(runtimeKey, runtimeRoot, scope) {
+  ensureDirectory(runtimeRoot);
+
+  const installedPaths = [];
+  const scarabTarget = path.join(runtimeRoot, "scarab");
+  copyDirectory(SCARAB_SOURCE_DIR, scarabTarget);
+  installedPaths.push(scarabTarget);
+
+  const migrationWorkflows = getMigrationWorkflows();
+  const summary = {
+    runtimeKey,
+    runtimeLabel: RUNTIME_META[runtimeKey].label,
+    scope,
+    location: runtimeRoot,
+    mode: "install",
+    scarabCopied: true,
+    agentsCount: 0,
+    commandCount: 0,
+    codexSkillsCount: 0,
+    convertedAgentSkillsCount: 0,
+    usageCommands: [],
+  };
+
+  if (runtimeKey === "claude") {
+    summary.agentsCount = installClaudeAgents(runtimeRoot, installedPaths);
+    summary.commandCount = generateClaudeCommandStubs(
+      runtimeRoot,
+      migrationWorkflows,
+      installedPaths,
+    );
+    summary.usageCommands = migrationWorkflows.map(
+      (wf) => `/scarab:migration-${wf.phase}`,
+    );
+  }
+
+  if (runtimeKey === "opencode") {
+    summary.commandCount = generateOpenCodeCommandStubs(
+      runtimeRoot,
+      migrationWorkflows,
+      installedPaths,
+    );
+    summary.convertedAgentSkillsCount = convertOpenCodeAgentSkills(
+      runtimeRoot,
+      installedPaths,
+    );
+    summary.usageCommands = migrationWorkflows.map(
+      (wf) => `/scarab-migration-${wf.phase}`,
+    );
+  }
+
+  if (runtimeKey === "codex") {
+    summary.codexSkillsCount = generateCodexSkills(
+      runtimeRoot,
+      migrationWorkflows,
+      installedPaths,
+    );
+    summary.convertedAgentSkillsCount = convertCodexAgentSkills(
+      runtimeRoot,
+      installedPaths,
+    );
+    summary.usageCommands = migrationWorkflows.map(
+      (wf) => `scarab-migration-${wf.phase}`,
+    );
+  }
+
+  writeInstallManifest(runtimeRoot, {
+    version: VERSION,
+    runtimeKey,
+    scope,
+    installedPaths,
+    generatedAt: new Date().toISOString(),
+  });
+
+  return summary;
+}
+
+function uninstallRuntime(runtimeKey, runtimeRoot, scope) {
+  ensureDirectory(runtimeRoot);
+  const removed = [];
+  const scarabTarget = path.join(runtimeRoot, "scarab");
+
+  const manifestPath = path.join(scarabTarget, "install-manifest.json");
+  if (fs.existsSync(manifestPath)) {
+    const manifest = safeReadJson(manifestPath);
+    if (manifest && Array.isArray(manifest.installedPaths)) {
+      for (const target of manifest.installedPaths) {
+        if (isInsideRoot(target, runtimeRoot) && fs.existsSync(target)) {
+          removePath(target);
+          removed.push(target);
+        }
+      }
+    }
+  }
+
+  if (removed.length === 0) {
+    fallbackUninstall(runtimeKey, runtimeRoot, scarabTarget, removed);
+  }
+
+  return {
+    runtimeKey,
+    runtimeLabel: RUNTIME_META[runtimeKey].label,
+    scope,
+    location: runtimeRoot,
+    mode: "uninstall",
+    removedCount: removed.length,
+    removedPaths: removed,
+  };
+}
+
+function fallbackUninstall(runtimeKey, runtimeRoot, scarabTarget, removed) {
+  if (fs.existsSync(scarabTarget)) {
+    removePath(scarabTarget);
+    removed.push(scarabTarget);
+  }
+
+  if (runtimeKey === "claude") {
+    const commandsDir = path.join(runtimeRoot, "commands", "scarab");
+    if (fs.existsSync(commandsDir)) {
+      removePath(commandsDir);
+      removed.push(commandsDir);
+    }
+  }
+
+  if (runtimeKey === "opencode") {
+    const commandsDir = path.join(runtimeRoot, "commands");
+    if (fs.existsSync(commandsDir)) {
+      const entries = fs.readdirSync(commandsDir);
+      for (const name of entries) {
+        if (/^scarab-migration-.*\.md$/i.test(name)) {
+          const file = path.join(commandsDir, name);
+          removePath(file);
+          removed.push(file);
+        }
+      }
+    }
+  }
+
+  if (runtimeKey === "codex") {
+    const skillsDir = path.join(runtimeRoot, "skills");
+    if (fs.existsSync(skillsDir)) {
+      const entries = fs.readdirSync(skillsDir);
+      for (const name of entries) {
+        if (/^scarab-(migration|agent)-/i.test(name)) {
+          const skillPath = path.join(skillsDir, name);
+          removePath(skillPath);
+          removed.push(skillPath);
+        }
+      }
+    }
+  }
+}
+
+function installClaudeAgents(runtimeRoot, installedPaths) {
+  if (!fs.existsSync(AGENTS_SOURCE_DIR)) {
+    return 0;
+  }
+
+  const agentFiles = listMarkdownFiles(AGENTS_SOURCE_DIR);
+  const targetDir = path.join(runtimeRoot, "agents");
+  ensureDirectory(targetDir);
+
+  let count = 0;
+  for (const fileName of agentFiles) {
+    const source = path.join(AGENTS_SOURCE_DIR, fileName);
+    const target = path.join(targetDir, fileName);
+    fs.copyFileSync(source, target);
+    installedPaths.push(target);
+    count += 1;
+  }
+
+  return count;
+}
+
+function generateClaudeCommandStubs(runtimeRoot, workflows, installedPaths) {
+  const commandsDir = path.join(runtimeRoot, "commands", "scarab");
+  ensureDirectory(commandsDir);
+
+  let count = 0;
+  for (const wf of workflows) {
+    const targetFile = path.join(commandsDir, `migration-${wf.phase}.md`);
+    const content = [
+      "---",
+      `description: \"${escapeQuotes(wf.description)}\"`,
+      "allowed-tools:",
+      "  - Bash",
+      "  - Read",
+      "  - Write",
+      "  - Edit",
+      "  - Task",
+      "  - Glob",
+      "  - Grep",
+      "---",
+      "",
+      "$ARGUMENTS",
+      "",
+      `@~/.claude/scarab/workflows/migration/${wf.phase}.md`,
+      "",
+    ].join("\n");
+
+    fs.writeFileSync(targetFile, content, "utf8");
+    installedPaths.push(targetFile);
+    count += 1;
+  }
+
+  return count;
+}
+
+function generateOpenCodeCommandStubs(runtimeRoot, workflows, installedPaths) {
+  const commandsDir = path.join(runtimeRoot, "commands");
+  ensureDirectory(commandsDir);
+
+  let count = 0;
+  for (const wf of workflows) {
+    const targetFile = path.join(
+      commandsDir,
+      `scarab-migration-${wf.phase}.md`,
+    );
+    const content = [
+      "---",
+      `description: \"${escapeQuotes(wf.description)}\"`,
+      "---",
+      "",
+      "$ARGUMENTS",
+      "",
+      `Read and follow the instructions in: ~/.config/opencode/scarab/workflows/migration/${wf.phase}.md`,
+      "",
+    ].join("\n");
+
+    fs.writeFileSync(targetFile, content, "utf8");
+    installedPaths.push(targetFile);
+    count += 1;
+  }
+
+  return count;
+}
+
+function generateCodexSkills(runtimeRoot, workflows, installedPaths) {
+  const skillsRoot = path.join(runtimeRoot, "skills");
+  ensureDirectory(skillsRoot);
+
+  let count = 0;
+  for (const wf of workflows) {
+    const skillDir = path.join(skillsRoot, `scarab-migration-${wf.phase}`);
+    const targetFile = path.join(skillDir, "SKILL.md");
+    ensureDirectory(skillDir);
+
+    const content = [
+      "<codex_skill_adapter>",
+      `name: scarab-migration-${wf.phase}`,
+      `description: ${wf.description}`,
+      `source: ~/.codex/scarab/workflows/migration/${wf.phase}.md`,
+      "</codex_skill_adapter>",
+      "",
+      `# Scarab Migration ${wf.phase}`,
+      "",
+      "Read and execute the workflow below:",
+      "",
+      wf.raw,
+      "",
+    ].join("\n");
+
+    fs.writeFileSync(targetFile, content, "utf8");
+    installedPaths.push(skillDir);
+    count += 1;
+  }
+
+  return count;
+}
+
+function convertOpenCodeAgentSkills(runtimeRoot, installedPaths) {
+  if (!fs.existsSync(AGENTS_SOURCE_DIR)) {
+    return 0;
+  }
+
+  const agentFiles = listMarkdownFiles(AGENTS_SOURCE_DIR);
+  if (agentFiles.length === 0) {
+    return 0;
+  }
+
+  const skillsRoot = path.join(runtimeRoot, "skills");
+  ensureDirectory(skillsRoot);
+
+  let count = 0;
+  for (const fileName of agentFiles) {
+    const source = path.join(AGENTS_SOURCE_DIR, fileName);
+    const raw = fs.readFileSync(source, "utf8");
+    const parsed = parseFrontmatter(raw);
+    const baseName = slugify(path.basename(fileName, path.extname(fileName)));
+    const skillName = `scarab-agent-${baseName}`;
+    const skillDir = path.join(skillsRoot, skillName);
+    const skillPath = path.join(skillDir, "SKILL.md");
+    ensureDirectory(skillDir);
+
+    const content = [
+      `# ${skillName}`,
+      "",
+      parsed.description
+        ? `Description: ${parsed.description}`
+        : "Description: Converted from Scarab agent definition.",
+      "",
+      parsed.body || raw,
+      "",
+    ].join("\n");
+
+    fs.writeFileSync(skillPath, content, "utf8");
+    installedPaths.push(skillDir);
+    count += 1;
+  }
+
+  return count;
+}
+
+function convertCodexAgentSkills(runtimeRoot, installedPaths) {
+  if (!fs.existsSync(AGENTS_SOURCE_DIR)) {
+    return 0;
+  }
+
+  const agentFiles = listMarkdownFiles(AGENTS_SOURCE_DIR);
+  if (agentFiles.length === 0) {
+    return 0;
+  }
+
+  const skillsRoot = path.join(runtimeRoot, "skills");
+  ensureDirectory(skillsRoot);
+
+  let count = 0;
+  for (const fileName of agentFiles) {
+    const source = path.join(AGENTS_SOURCE_DIR, fileName);
+    const raw = fs.readFileSync(source, "utf8");
+    const parsed = parseFrontmatter(raw);
+    const baseName = slugify(path.basename(fileName, path.extname(fileName)));
+    const skillName = `scarab-agent-${baseName}`;
+    const skillDir = path.join(skillsRoot, skillName);
+    const skillPath = path.join(skillDir, "SKILL.md");
+    ensureDirectory(skillDir);
+
+    const content = [
+      "<codex_skill_adapter>",
+      `name: ${skillName}`,
+      `description: ${parsed.description || "Converted Scarab agent skill"}`,
+      "</codex_skill_adapter>",
+      "",
+      `# ${skillName}`,
+      "",
+      parsed.body || raw,
+      "",
+    ].join("\n");
+
+    fs.writeFileSync(skillPath, content, "utf8");
+    installedPaths.push(skillDir);
+    count += 1;
+  }
+
+  return count;
+}
+
+function getMigrationWorkflows() {
+  const files = listMarkdownFiles(WORKFLOWS_MIGRATION_DIR).sort();
+  return files.map((fileName) => {
+    const filePath = path.join(WORKFLOWS_MIGRATION_DIR, fileName);
+    const raw = fs.readFileSync(filePath, "utf8");
+    const parsed = parseFrontmatter(raw);
+    const phase = path.basename(fileName, path.extname(fileName));
+    return {
+      phase,
+      description: parsed.description || `Scarab migration ${phase}`,
+      raw,
+    };
+  });
+}
+
+function parseFrontmatter(raw) {
+  if (!raw.startsWith("---")) {
+    return { description: "", body: raw };
+  }
+
+  const lines = raw.split(/\r?\n/);
+  if (lines.length < 3 || lines[0].trim() !== "---") {
+    return { description: "", body: raw };
+  }
+
+  let endIndex = -1;
+  for (let i = 1; i < lines.length; i += 1) {
+    if (lines[i].trim() === "---") {
+      endIndex = i;
+      break;
+    }
+  }
+
+  if (endIndex === -1) {
+    return { description: "", body: raw };
+  }
+
+  const headerLines = lines.slice(1, endIndex);
+  let description = "";
+  for (const line of headerLines) {
+    const match = line.match(/^description\s*:\s*(.+)$/i);
+    if (match) {
+      description = stripWrappingQuotes(match[1].trim());
+      break;
+    }
+  }
+
+  const body = lines.slice(endIndex + 1).join("\n");
+  return { description, body };
+}
+
+function stripWrappingQuotes(value) {
+  if (
+    value.length >= 2 &&
+    ((value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'")))
+  ) {
+    return value.slice(1, -1);
+  }
+  return value;
+}
+
+function copyDirectory(source, target) {
+  ensureDirectory(target);
+  const entries = fs.readdirSync(source, { withFileTypes: true });
+
+  for (const entry of entries) {
+    if (entry.name === ".scarab") {
+      continue;
+    }
+    const sourcePath = path.join(source, entry.name);
+    const targetPath = path.join(target, entry.name);
+
+    if (entry.isDirectory()) {
+      copyDirectory(sourcePath, targetPath);
+    } else if (entry.isFile()) {
+      fs.copyFileSync(sourcePath, targetPath);
+    }
+  }
+}
+
+function listMarkdownFiles(dir) {
+  if (!fs.existsSync(dir)) {
+    return [];
+  }
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter(
+      (entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".md"),
+    )
+    .map((entry) => entry.name);
+}
+
+function ensureDirectory(dirPath) {
+  fs.mkdirSync(dirPath, { recursive: true });
+}
+
+function removePath(targetPath) {
+  fs.rmSync(targetPath, { recursive: true, force: true });
+}
+
+function safeReadJson(filePath) {
+  try {
+    const raw = fs.readFileSync(filePath, "utf8");
+    return JSON.parse(raw);
+  } catch (_) {
+    return null;
+  }
+}
+
+function writeInstallManifest(runtimeRoot, data) {
+  const manifestPath = path.join(
+    runtimeRoot,
+    "scarab",
+    "install-manifest.json",
+  );
+  ensureDirectory(path.dirname(manifestPath));
+  fs.writeFileSync(manifestPath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
+}
+
+function isInsideRoot(candidatePath, rootPath) {
+  const normalizedCandidate = path.resolve(candidatePath).toLowerCase();
+  const normalizedRoot = path.resolve(rootPath).toLowerCase();
+  return (
+    normalizedCandidate === normalizedRoot ||
+    normalizedCandidate.startsWith(`${normalizedRoot}${path.sep.toLowerCase()}`)
+  );
+}
+
+async function promptSelection(rl, title, options) {
+  while (true) {
+    console.log(`\n${title}`);
+    options.forEach((opt, idx) => {
+      console.log(`  ${idx + 1}) ${opt.label}`);
+    });
+
+    const answer = (await ask(rl, "Enter number: ")).trim();
+    const selectedIndex = Number.parseInt(answer, 10) - 1;
+    if (
+      Number.isNaN(selectedIndex) ||
+      selectedIndex < 0 ||
+      selectedIndex >= options.length
+    ) {
+      console.log("Invalid selection, please try again.");
+      continue;
+    }
+    return options[selectedIndex].value;
+  }
+}
+
+function ask(rl, question) {
+  return new Promise((resolve) => {
+    rl.question(question, resolve);
+  });
+}
+
+function escapeQuotes(value) {
+  return String(value || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\"/g, '\\\"');
+}
+
+function slugify(input) {
+  return String(input || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-{2,}/g, "-");
+}
+
+function toTildePath(absPath) {
+  const home = process.env.HOME || process.env.USERPROFILE || "";
+  if (!home) {
+    return absPath;
+  }
+  const normalizedAbs = path.resolve(absPath);
+  const normalizedHome = path.resolve(home);
+  if (normalizedAbs.toLowerCase().startsWith(normalizedHome.toLowerCase())) {
+    const rel = normalizedAbs.slice(normalizedHome.length);
+    return `~${rel}`;
+  }
+  return absPath;
+}
+
+function printPostInstallSummary(results, scope, uninstall) {
+  if (uninstall) {
+    console.log(`\n✅ Scarab v${VERSION} uninstalled successfully!`);
+    for (const result of results) {
+      console.log("\n----------------------------------------");
+      console.log(`Runtime: ${result.runtimeLabel} (${scope})`);
+      console.log(`Location: ${toTildePath(result.location)}`);
+      console.log("Removed:");
+      console.log(`  - ${result.removedCount} path(s)`);
+    }
+    return;
+  }
+
+  console.log(`\n✅ Scarab v${VERSION} installed successfully!`);
+  for (const result of results) {
+    console.log("\n----------------------------------------");
+    console.log(`Runtime: ${result.runtimeLabel} (${scope})`);
+    console.log(`Location: ${toTildePath(result.location)}`);
+    console.log("Installed:");
+    console.log("  - scarab/ (CLI tools + workflows + templates)");
+    if (result.agentsCount > 0) {
+      console.log(`  - ${result.agentsCount} agent definition(s)`);
+    }
+    if (result.commandCount > 0) {
+      console.log(`  - ${result.commandCount} command stub(s)`);
+    }
+    if (result.codexSkillsCount > 0) {
+      console.log(
+        `  - ${result.codexSkillsCount} Codex skill(s) (scarab-migration-*)`,
+      );
+    }
+    if (result.convertedAgentSkillsCount > 0) {
+      console.log(
+        `  - ${result.convertedAgentSkillsCount} converted agent skill(s)`,
+      );
+    }
+
+    if (result.usageCommands && result.usageCommands.length > 0) {
+      console.log("\nUsage:");
+      for (const cmd of result.usageCommands) {
+        if (result.runtimeKey === "codex") {
+          console.log(`  ${cmd}`);
+        } else {
+          console.log(`  ${cmd}  - Run migration phase`);
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "scarab-ai",
+  "version": "0.1.0",
+  "description": "Universal multi-Agent orchestration framework. SKILL.md-native, tool-agnostic (Claude Code / OpenCode / Codex CLI).",
+  "bin": {
+    "scarab": "bin/install.js"
+  },
+  "keywords": [
+    "ai",
+    "agent",
+    "orchestration",
+    "claude-code",
+    "opencode",
+    "codex",
+    "skill",
+    "migration",
+    "workflow"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/user/scarab"
+  },
+  "files": [
+    "bin/",
+    "agents/",
+    "commands/",
+    "scarab/",
+    "docs/"
+  ]
+}
