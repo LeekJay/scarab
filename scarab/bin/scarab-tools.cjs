@@ -25,7 +25,15 @@ const COMMANDS = {
   phase: {
     current: cmdPhaseCurrent,
     complete: cmdPhaseComplete,
+    advance: cmdPhaseAdvance,
     list: cmdPhaseList,
+  },
+
+  // Lock management
+  lock: {
+    acquire: cmdLockAcquire,
+    release: cmdLockRelease,
+    status: cmdLockStatus,
   },
 
   // Workflow routing
@@ -86,6 +94,31 @@ function main() {
 // =================
 // State Commands
 // =======================
+
+function parsePhaseRows(body) {
+  const rows = [];
+  for (const line of body.replace(/\r\n/g, "\n").split("\n")) {
+    if (!line.trim().startsWith("|")) continue;
+    const cols = line
+      .split("|")
+      .slice(1, -1)
+      .map((c) => c.trim());
+    if (cols.length !== 5) continue;
+    const idx = Number(cols[0]);
+    if (Number.isNaN(idx)) continue;
+    rows.push({ index: idx, phase: cols[1], status: cols[2] });
+  }
+  return rows;
+}
+
+function resolveScarabRoot() {
+  const scarabRoot = core.findArtifactRoot(process.cwd());
+  if (!scarabRoot) {
+    console.error("Error: Not in a Scarab project (no .scarab/ found)");
+    process.exit(1);
+  }
+  return scarabRoot;
+}
 
 function cmdStateJson() {
   const cwd = process.cwd();
@@ -216,6 +249,23 @@ function cmdPhaseComplete(phaseId) {
   }
 
   const cwd = process.cwd();
+  const scarabRoot = resolveScarabRoot();
+  const statePath = path.join(scarabRoot, "STATE.md");
+  let { body } = state.readStateMd(statePath);
+
+  const pattern = new RegExp(`(\\| \\d+ \\| ${phaseId} \\| )\\w+`, "i");
+  if (!pattern.test(body)) {
+    console.error(`Phase not found in table: ${phaseId}`);
+    process.exit(1);
+  }
+
+  body = body.replace(pattern, "$1completed");
+  state.writeStateMd(statePath, body, cwd);
+  console.log(`Phase ${phaseId} marked as completed`);
+}
+
+function cmdPhaseAdvance() {
+  const cwd = process.cwd();
   const scarabRoot = core.findArtifactRoot(cwd);
 
   if (!scarabRoot) {
@@ -224,27 +274,52 @@ function cmdPhaseComplete(phaseId) {
   }
 
   const statePath = path.join(scarabRoot, "STATE.md");
-  let { body } = state.readStateMd(statePath);
-
-  // Update phase status in the table
-  // This is a simplified implementation - real version would parse the table
-  body = body.replace(
-    new RegExp(`(\\| \\d+ \\| ${phaseId} \\| )pending`, "i"),
-    "$1completed",
-  );
-
-  // Update phases_completed count
   const json = state.stateToJson(statePath);
-  const newCount = (json.phases_completed || 0) + 1;
-  body = state.stateUpdateField(body, "phases_completed", newCount);
+  const { body } = state.readStateMd(statePath);
 
-  // Update progress percentage
-  const total = json.phases_total || 10;
-  const pct = Math.round((newCount / total) * 100);
-  body = state.stateUpdateField(body, "progress_pct", pct);
+  const rows = parsePhaseRows(body);
+  const currentIdx = rows.findIndex((r) => r.phase === json.current_phase);
 
-  state.writeStateMd(statePath, body, cwd);
-  console.log(`Phase ${phaseId} marked as completed`);
+  if (currentIdx === -1) {
+    console.error(`Current phase not found in table: ${json.current_phase}`);
+    process.exit(1);
+  }
+
+  const current = rows[currentIdx];
+  if (current.status !== "completed") {
+    cmdPhaseComplete(current.phase);
+  }
+
+  const nextIdx = currentIdx + 1;
+  if (nextIdx >= rows.length) {
+    console.log("All phases completed. Workflow finished.");
+    return;
+  }
+
+  const next = rows[nextIdx];
+  let updated = state.readStateMd(statePath).body;
+  const total = json.phases_total || rows.length;
+  const completedCount =
+    rows.filter((r) => r.status === "completed").length + 1;
+  const pct = Math.round((completedCount / total) * 100);
+  const barFilled = Math.round((pct / 100) * 10);
+  const bar = `[${"#".repeat(barFilled)}${"-".repeat(10 - barFilled)}] ${pct}%`;
+
+  updated = state.stateUpdateField(
+    updated,
+    "Phase",
+    `${nextIdx + 1} of ${total} (${next.phase})`,
+  );
+  updated = state.stateUpdateField(updated, "Status", "In Progress");
+  updated = state.stateUpdateField(
+    updated,
+    "Last activity",
+    `${core.timestamp().slice(0, 10)} - Advanced to ${next.phase}`,
+  );
+  updated = updated.replace(/Progress:\s*\[[#-]*\]\s*\d+%/, `Progress: ${bar}`);
+
+  state.writeStateMd(statePath, updated, cwd);
+  console.log(`Advanced: ${current.phase} → ${next.phase}`);
 }
 
 function cmdPhaseList() {
@@ -266,6 +341,86 @@ function cmdPhaseList() {
   } else {
     console.error("Phase table not found in STATE.md");
     process.exit(1);
+  }
+}
+
+// ==============
+// Lock Commands
+// ==================
+
+function lockDir() {
+  return path.join(resolveScarabRoot(), "locks");
+}
+
+function lockPath(name) {
+  return path.join(lockDir(), `${name}.lock`);
+}
+
+function cmdLockAcquire(name) {
+  if (!name) {
+    console.error("Usage: scarab-tools lock acquire <name>");
+    process.exit(1);
+  }
+
+  core.ensureDir(lockDir());
+  const lp = lockPath(name);
+
+  if (fs.existsSync(lp)) {
+    const info = core.readJsonSafe(lp);
+    const age = Date.now() - new Date(info.acquired_at).getTime();
+    const staleMs = 30 * 60 * 1000;
+    if (age < staleMs) {
+      console.error(`Lock "${name}" is held (acquired ${info.acquired_at})`);
+      process.exit(1);
+    }
+    console.log(
+      `Stale lock "${name}" (${Math.round(age / 60000)}m old), overriding`,
+    );
+  }
+
+  const data = { name, acquired_at: core.timestamp(), pid: process.pid };
+  core.writeJsonSafe(lp, data);
+  console.log(`Lock acquired: ${name}`);
+}
+
+function cmdLockRelease(name) {
+  if (!name) {
+    console.error("Usage: scarab-tools lock release <name>");
+    process.exit(1);
+  }
+
+  const lp = lockPath(name);
+  if (!fs.existsSync(lp)) {
+    console.log(`Lock "${name}" not held`);
+    return;
+  }
+
+  fs.unlinkSync(lp);
+  console.log(`Lock released: ${name}`);
+}
+
+function cmdLockStatus(name) {
+  if (name) {
+    const lp = lockPath(name);
+    if (!fs.existsSync(lp)) {
+      console.log(`Lock "${name}": free`);
+      return;
+    }
+    const info = core.readJsonSafe(lp);
+    console.log(`Lock "${name}": held since ${info.acquired_at}`);
+    return;
+  }
+
+  core.ensureDir(lockDir());
+  const files = fs.readdirSync(lockDir()).filter((f) => f.endsWith(".lock"));
+  if (files.length === 0) {
+    console.log("No active locks");
+    return;
+  }
+  for (const f of files) {
+    const info = core.readJsonSafe(path.join(lockDir(), f));
+    const n = f.replace(".lock", "");
+    console.log(`${n}: held since ${info.acquired_at}`);
   }
 }
 
@@ -337,20 +492,25 @@ Scarab CLI Tool v${core.SCARAB_VERSION}
 Usage: scarab-tools <command> [args...]
 
 Commands:
-  state json         Output STATE.md as JSON
-  state get <field>          Get a field value from STATE.md
+  state json                    Output STATE.md as JSON
+  state get <field>             Get a field value from STATE.md
   state set <field> <value>     Set a field value in STATE.md
-  state init <workflow>     Initialize a new Scarab workflow
+  state init <workflow>         Initialize a new Scarab workflow
 
   phase current                 Get current phase ID
   phase complete <phase-id>     Mark a phase as completed
-  phase list                List all phases with status
+  phase advance                 Complete current phase and advance to next
+  phase list                    List all phases with status
 
-  workflow route             Get routing info (current phase + next skill)
-  workflow status         Show workflow status summary
+  lock acquire <name>           Acquire a named lock (30m stale timeout)
+  lock release <name>           Release a named lock
+  lock status [name]            Show lock status (all or specific)
 
-  version            Show version
-  help                 Show this help
+  workflow route                Get routing info (current phase + next skill)
+  workflow status               Show workflow status summary
+
+  version                       Show version
+  help                          Show this help
   `.trim(),
   );
 }

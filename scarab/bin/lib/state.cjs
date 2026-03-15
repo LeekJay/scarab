@@ -121,7 +121,6 @@ function derivePhaseStats(body, existing) {
   const phaseField = stateExtractField(body, "Phase");
   const phaseInfo = parseCurrentPhase(phaseField);
   const rows = parsePhaseStatusRows(body);
-  const progressFromBody = extractProgressPct(body);
 
   const total =
     phaseInfo.total || rows.length || Number(existing.phases_total) || 0;
@@ -129,11 +128,9 @@ function derivePhaseStats(body, existing) {
     ["completed", "done"].includes(row.status.toLowerCase()),
   ).length;
   const pct =
-    progressFromBody !== null
-      ? progressFromBody
-      : total > 0
-        ? Math.round((completed / total) * 100)
-        : Number(existing.progress_pct) || 0;
+    total > 0
+      ? Math.round((completed / total) * 100)
+      : Number(existing.progress_pct) || 0;
 
   const currentPhase =
     phaseInfo.name ||
