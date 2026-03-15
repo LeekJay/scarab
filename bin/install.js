@@ -64,8 +64,9 @@ async function main() {
   });
 
   try {
-    const runtimeSelection = await promptRuntimeSelection(rl, homeDir);
-    const scope = await promptScopeSelection(rl);
+    const runtimeSelection =
+      args.runtime || (await promptRuntimeSelection(rl, homeDir));
+    const scope = args.scope || (await promptScopeSelection(rl));
     const selectedRuntimes = resolveRuntimeSelection(runtimeSelection);
 
     const results = [];
@@ -98,9 +99,21 @@ function readVersionFromPackage() {
 }
 
 function parseArgs(argv) {
-  return {
+  const args = {
     uninstall: argv.includes("--uninstall"),
+    runtime: null,
+    scope: null,
   };
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--runtime" && argv[i + 1]) {
+      args.runtime = argv[i + 1];
+      i++;
+    } else if (argv[i] === "--scope" && argv[i + 1]) {
+      args.scope = argv[i + 1];
+      i++;
+    }
+  }
+  return args;
 }
 
 function ensureSourceExists() {
