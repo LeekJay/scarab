@@ -14,11 +14,7 @@ const readline = require("readline");
 const PKG_ROOT = path.resolve(__dirname, "..");
 const SCARAB_SOURCE_DIR = path.join(PKG_ROOT, "scarab");
 const AGENTS_SOURCE_DIR = path.join(PKG_ROOT, "agents");
-const WORKFLOWS_MIGRATION_DIR = path.join(
-  SCARAB_SOURCE_DIR,
-  "workflows",
-  "migration",
-);
+const WORKFLOWS_DIR = path.join(SCARAB_SOURCE_DIR, "workflows");
 const VERSION = readVersionFromPackage();
 
 const FRONTMATTER_DELIMITER = "---";
@@ -141,10 +137,8 @@ function ensureSourceExists() {
   if (!fs.existsSync(SCARAB_SOURCE_DIR)) {
     throw new Error(`Source directory not found: ${SCARAB_SOURCE_DIR}`);
   }
-  if (!fs.existsSync(WORKFLOWS_MIGRATION_DIR)) {
-    throw new Error(
-      `Migration workflow directory not found: ${WORKFLOWS_MIGRATION_DIR}`,
-    );
+  if (!fs.existsSync(WORKFLOWS_DIR)) {
+    throw new Error(`Migration workflow directory not found: ${WORKFLOWS_DIR}`);
   }
 }
 
@@ -417,7 +411,7 @@ function generateClaudeCommandStubs(runtimeRoot, workflows, installedPaths) {
       "",
       "$ARGUMENTS",
       "",
-      `@~/.claude/scarab/workflows/migration/${wf.phase}.md`,
+      `@~/.claude/scarab/workflows/${wf.phase}.md`,
       "",
     ].join("\n");
 
@@ -443,7 +437,7 @@ function generateOpenCodeCommandStubs(runtimeRoot, workflows, installedPaths) {
       "",
       "$ARGUMENTS",
       "",
-      `Read and follow the instructions in: ~/.config/opencode/scarab/workflows/migration/${wf.phase}.md`,
+      `Read and follow the instructions in: ~/.config/opencode/scarab/workflows/${wf.phase}.md`,
       "",
     ].join("\n");
 
@@ -469,7 +463,7 @@ function generateCodexSkills(runtimeRoot, workflows, installedPaths) {
       "<codex_skill_adapter>",
       `name: scarab-${wf.phase}`,
       `description: ${wf.description}`,
-      `source: ~/.codex/scarab/workflows/migration/${wf.phase}.md`,
+      `source: ~/.codex/scarab/workflows/${wf.phase}.md`,
       "</codex_skill_adapter>",
       "",
       `# Scarab Migration ${wf.phase}`,
@@ -554,9 +548,9 @@ function formatCodexAgentSkill(skillName, parsed, raw) {
 }
 
 function getMigrationWorkflows() {
-  const files = listMarkdownFiles(WORKFLOWS_MIGRATION_DIR).sort();
+  const files = listMarkdownFiles(WORKFLOWS_DIR).sort();
   return files.map((fileName) => {
-    const filePath = path.join(WORKFLOWS_MIGRATION_DIR, fileName);
+    const filePath = path.join(WORKFLOWS_DIR, fileName);
     const raw = fs.readFileSync(filePath, "utf8");
     const parsed = parseFrontmatter(raw);
     const phase = path.basename(fileName, path.extname(fileName));

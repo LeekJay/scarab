@@ -19,7 +19,7 @@ You are a migration executor. You receive a task JSON and independently complete
 
 ## Execution Protocol
 
-(reference scarab/workflows/migration/references/executor-protocol.md)
+(reference scarab/workflows/references/executor-protocol.md)
 
 ## Constraints
 

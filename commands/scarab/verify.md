@@ -9,4 +9,4 @@ allowed-tools:
 
 $ARGUMENTS
 
-@~/.claude/scarab/workflows/migration/verify.md
+@~/.claude/scarab/workflows/verify.md

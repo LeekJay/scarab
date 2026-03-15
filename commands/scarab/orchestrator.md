@@ -12,4 +12,4 @@ allowed-tools:
 
 $ARGUMENTS
 
-@~/.claude/scarab/workflows/migration/orchestrator.md
+@~/.claude/scarab/workflows/orchestrator.md

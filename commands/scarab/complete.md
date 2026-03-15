@@ -10,4 +10,4 @@ allowed-tools:
 
 $ARGUMENTS
 
-@~/.claude/scarab/workflows/migration/complete.md
+@~/.claude/scarab/workflows/complete.md

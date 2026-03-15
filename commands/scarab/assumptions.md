@@ -10,4 +10,4 @@ allowed-tools:
 
 $ARGUMENTS
 
-@~/.claude/scarab/workflows/migration/assumptions.md
+@~/.claude/scarab/workflows/assumptions.md
